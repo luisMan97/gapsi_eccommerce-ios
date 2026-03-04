@@ -13,13 +13,25 @@ final class ProductSearchViewModel {
     var searchText = ""
     var products: [Product] = []
     var isLoadingMore = false
+    var searchHistory: [SearchTerm] = []
 
-    private let useCase: SearchProductsUseCaseProtocol
+    private let searchUseCase: SearchProductsUseCaseProtocol
+    private let saveSearchTermUseCase: SaveSearchTermUseCaseProtocol
+    private let fetchSearchHistoryUseCase: FetchSearchHistoryUseCaseProtocol
+    private let deleteSearchTermUseCase: DeleteSearchTermUseCaseProtocol
     private var currentPage = 1
     private var maxPage = 1
 
-    init(useCase: SearchProductsUseCaseProtocol) {
-        self.useCase = useCase
+    init(
+        searchUseCase: SearchProductsUseCaseProtocol,
+        saveSearchTermUseCase: SaveSearchTermUseCaseProtocol,
+        fetchSearchHistoryUseCase: FetchSearchHistoryUseCaseProtocol,
+        deleteSearchTermUseCase: DeleteSearchTermUseCaseProtocol
+    ) {
+        self.searchUseCase = searchUseCase
+        self.saveSearchTermUseCase = saveSearchTermUseCase
+        self.fetchSearchHistoryUseCase = fetchSearchHistoryUseCase
+        self.deleteSearchTermUseCase = deleteSearchTermUseCase
     }
 
     func search() async {
@@ -31,10 +43,36 @@ final class ProductSearchViewModel {
         maxPage = 1
         state = .loading
 
+        saveSearchTerm(keyword)
+
         await performSearch(
             keyword: keyword,
             page: 1
         )
+    }
+
+    func fetchHistory() {
+        do {
+            searchHistory = try fetchSearchHistoryUseCase.execute()
+        } catch {
+            searchHistory = []
+        }
+    }
+
+    func selectSuggestion(_ term: SearchTerm) {
+        searchText = term.keyword
+        Task {
+            await search()
+        }
+    }
+
+    func deleteHistoryItem(_ term: SearchTerm) {
+        do {
+            try deleteSearchTermUseCase.execute(term)
+            searchHistory.removeAll { $0.id == term.id }
+        } catch {
+            // Silent failure for non-critical operation
+        }
     }
 
     func loadMoreIfNeeded(currentItem: Product) async {
@@ -66,7 +104,7 @@ private extension ProductSearchViewModel {
         page: Int
     ) async {
         do {
-            let result = try await useCase.execute(
+            let result = try await searchUseCase.execute(
                 keyword: keyword,
                 page: page
             )
@@ -78,6 +116,14 @@ private extension ProductSearchViewModel {
             if products.isEmpty {
                 state = .failed(error.localizedDescription)
             }
+        }
+    }
+
+    func saveSearchTerm(_ keyword: String) {
+        do {
+            try saveSearchTermUseCase.execute(keyword: keyword)
+        } catch {
+            // Silent failure for non-critical operation
         }
     }
 }

@@ -37,10 +37,29 @@ struct ProductSearchView: View {
                 text: $viewModel.searchText,
                 prompt: "Search products..."
             )
+            .searchSuggestions {
+                if !viewModel.searchHistory.isEmpty {
+                    SearchSuggestionsView(
+                        searchHistory: viewModel.searchHistory,
+                        onSelect: { term in
+                            viewModel.selectSuggestion(term)
+                        },
+                        onDelete: { term in
+                            viewModel.deleteHistoryItem(term)
+                        }
+                    )
+                }
+            }
             .onSubmit(of: .search) {
                 Task {
                     await viewModel.search()
                 }
+            }
+            .onChange(of: viewModel.searchText) {
+                viewModel.fetchHistory()
+            }
+            .onAppear {
+                viewModel.fetchHistory()
             }
         }
     }
