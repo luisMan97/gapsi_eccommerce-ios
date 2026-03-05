@@ -38,28 +38,13 @@ struct ProductSearchView: View {
                 prompt: "Search products..."
             )
             .searchSuggestions {
-                if !viewModel.searchHistory.isEmpty {
-                    SearchSuggestionsView(
-                        searchHistory: viewModel.searchHistory,
-                        onSelect: { term in
-                            viewModel.selectSuggestion(term)
-                        },
-                        onDelete: { term in
-                            viewModel.deleteHistoryItem(term)
-                        }
-                    )
+                SearchHistoryView { keyword in
+                    viewModel.searchText = keyword
+                    Task { await viewModel.search() }
                 }
             }
             .onSubmit(of: .search) {
-                Task {
-                    await viewModel.search()
-                }
-            }
-            .onChange(of: viewModel.searchText) {
-                viewModel.fetchHistory()
-            }
-            .onAppear {
-                viewModel.fetchHistory()
+                Task { await viewModel.search() }
             }
         }
     }

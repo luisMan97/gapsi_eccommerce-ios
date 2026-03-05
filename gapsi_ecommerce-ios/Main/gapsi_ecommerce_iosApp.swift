@@ -24,5 +24,6 @@ struct gapsi_ecommerce_iosApp: App {
         WindowGroup {
             ProductSearchFactory.getProductSearchView(modelContainer: modelContainer)
         }
+        .modelContainer(modelContainer)
     }
 }

@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import SwiftData
 
 @Observable
 final class ProductSearchViewModel {
@@ -13,66 +14,35 @@ final class ProductSearchViewModel {
     var searchText = ""
     var products: [Product] = []
     var isLoadingMore = false
-    var searchHistory: [SearchTerm] = []
 
-    private let searchUseCase: SearchProductsUseCaseProtocol
-    private let saveSearchTermUseCase: SaveSearchTermUseCaseProtocol
-    private let fetchSearchHistoryUseCase: FetchSearchHistoryUseCaseProtocol
-    private let deleteSearchTermUseCase: DeleteSearchTermUseCaseProtocol
+    private let useCase: SearchProductsUseCaseProtocol
+    private let modelContext: ModelContext
     private var currentPage = 1
     private var maxPage = 1
 
     init(
-        searchUseCase: SearchProductsUseCaseProtocol,
-        saveSearchTermUseCase: SaveSearchTermUseCaseProtocol,
-        fetchSearchHistoryUseCase: FetchSearchHistoryUseCaseProtocol,
-        deleteSearchTermUseCase: DeleteSearchTermUseCaseProtocol
+        useCase: SearchProductsUseCaseProtocol,
+        modelContext: ModelContext
     ) {
-        self.searchUseCase = searchUseCase
-        self.saveSearchTermUseCase = saveSearchTermUseCase
-        self.fetchSearchHistoryUseCase = fetchSearchHistoryUseCase
-        self.deleteSearchTermUseCase = deleteSearchTermUseCase
+        self.useCase = useCase
+        self.modelContext = modelContext
     }
 
     func search() async {
         let keyword = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !keyword.isEmpty else { return }
 
+        saveSearchTerm(keyword)
+
         products = []
         currentPage = 1
         maxPage = 1
         state = .loading
 
-        saveSearchTerm(keyword)
-
         await performSearch(
             keyword: keyword,
             page: 1
         )
-    }
-
-    func fetchHistory() {
-        do {
-            searchHistory = try fetchSearchHistoryUseCase.execute()
-        } catch {
-            searchHistory = []
-        }
-    }
-
-    func selectSuggestion(_ term: SearchTerm) {
-        searchText = term.keyword
-        Task {
-            await search()
-        }
-    }
-
-    func deleteHistoryItem(_ term: SearchTerm) {
-        do {
-            try deleteSearchTermUseCase.execute(term)
-            searchHistory.removeAll { $0.id == term.id }
-        } catch {
-            // Silent failure for non-critical operation
-        }
     }
 
     func loadMoreIfNeeded(currentItem: Product) async {
@@ -104,7 +74,7 @@ private extension ProductSearchViewModel {
         page: Int
     ) async {
         do {
-            let result = try await searchUseCase.execute(
+            let result = try await useCase.execute(
                 keyword: keyword,
                 page: page
             )
@@ -120,10 +90,22 @@ private extension ProductSearchViewModel {
     }
 
     func saveSearchTerm(_ keyword: String) {
-        do {
-            try saveSearchTermUseCase.execute(keyword: keyword)
-        } catch {
-            // Silent failure for non-critical operation
+        let fetch = FetchDescriptor<SearchTermModel>(
+            predicate: #Predicate { $0.keyword == keyword }
+        )
+
+        if let foundSearchTermn = try? modelContext.fetch(fetch).first {
+            foundSearchTermn.searchedAt = .now
+        } else {
+            modelContext.insert(
+                SearchTermModel(
+                    keyword: keyword,
+                    searchedAt: .now
+                )
+            )
+        }
+        if modelContext.hasChanges {
+            try? modelContext.save()
         }
     }
 }
