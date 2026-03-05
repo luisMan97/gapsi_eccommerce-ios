@@ -12,4 +12,6 @@ protocol ProductSearchRepositoryProtocol {
         keyword: String,
         page: Int
     ) async throws(NetworkError) -> ProductSearchResult
+    func save(_ term: SearchTerm) throws
+    func delete(keyword: String) throws
 }

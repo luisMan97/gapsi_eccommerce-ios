@@ -8,11 +8,9 @@
 import Foundation
 
 /// Contract for HTTP operations. Repositories inject this protocol.
-@preconcurrency
 protocol HTTPClientProtocol {
     func get<T: Decodable>(
         _ url: URL,
-        headers: [String: String],
-        as type: T.Type
+        headers: [String: String]
     ) async throws(NetworkError) -> T
 }

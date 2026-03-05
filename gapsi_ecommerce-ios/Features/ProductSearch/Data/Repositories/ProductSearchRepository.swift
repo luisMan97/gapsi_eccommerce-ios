@@ -8,74 +8,46 @@
 import Foundation
 
 struct ProductSearchRepository: ProductSearchRepositoryProtocol {
-    private let httpClient: HTTPClientProtocol
+    private let remoteDataSource: ProductSearchRemoteDataSourceProtocol
+    private let localDataSource: SearchHistoryLocalDataSourceProtocol
 
-    init(httpClient: HTTPClientProtocol) {
-        self.httpClient = httpClient
+    init(
+        remoteDataSource: ProductSearchRemoteDataSourceProtocol,
+        localDataSource: SearchHistoryLocalDataSourceProtocol
+    ) {
+        self.remoteDataSource = remoteDataSource
+        self.localDataSource = localDataSource
+    }
+
+    init(localDataSource: SearchHistoryLocalDataSourceProtocol) {
+        self.remoteDataSource = UnavailableProductSearchRemoteDataSource()
+        self.localDataSource = localDataSource
     }
 
     func searchProducts(
         keyword: String,
         page: Int
     ) async throws(NetworkError) -> ProductSearchResult {
-        let url = buildURL(
+        try await remoteDataSource.searchProducts(
             keyword: keyword,
             page: page
         )
+    }
 
-        let response = try await httpClient.get(
-            url,
-            headers: apiHeaders,
-            as: WalmartSearchResponseDTO.self
-        )
+    func save(_ term: SearchTerm) throws {
+        try localDataSource.save(term)
+    }
 
-        let searchResult = response.item.props.pageProps.initialData.searchResult
-
-        guard let itemStack = searchResult.itemStacks.first else {
-            throw .invalidResponse
-        }
-
-        let products = itemStack.items.compactMap { $0.toDomainModel }
-
-        return ProductSearchResult(
-            products: products,
-            currentPage: page,
-            maxPage: searchResult.paginationV2.maxPage
-        )
+    func delete(keyword: String) throws {
+        try localDataSource.delete(keyword: keyword)
     }
 }
 
-// MARK: - Private Computed Properties
-
-private extension ProductSearchRepository {
-    var apiHeaders: [String: String] {
-        [
-            "x-rapidapi-key": "fce0e15738msh6a87c0c9db9505cp14b74fjsn54bc768f3bc7",
-            "x-rapidapi-host": "axesso-walmart-data-service.p.rapidapi.com"
-        ]
-    }
-}
-
-// MARK: - Private Methods
-
-private extension ProductSearchRepository {
-    func buildURL(
+private struct UnavailableProductSearchRemoteDataSource: ProductSearchRemoteDataSourceProtocol {
+    func searchProducts(
         keyword: String,
         page: Int
-    ) -> URL {
-        URL.walmartSearch.appending(queryItems: [
-            URLQueryItem(
-                name: "keyword",
-                value: keyword
-            ),
-            URLQueryItem(
-                name: "page",
-                value: String(page)
-            ),
-            URLQueryItem(
-                name: "sortBy",
-                value: "best_match"
-            )
-        ])
+    ) async throws(NetworkError) -> ProductSearchResult {
+        throw .general
     }
 }

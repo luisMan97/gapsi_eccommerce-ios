@@ -6,7 +6,6 @@
 //
 
 import Foundation
-import SwiftData
 
 @Observable
 final class ProductSearchViewModel {
@@ -15,17 +14,20 @@ final class ProductSearchViewModel {
     var products: [Product] = []
     var isLoadingMore = false
 
-    private let useCase: SearchProductsUseCaseProtocol
-    private let modelContext: ModelContext
+    private let searchProductsUseCase: SearchProductsUseCaseProtocol
+    private let saveSearchTermUseCase: SaveSearchTermUseCaseProtocol
+    private let deleteSearchTermUseCase: DeleteSearchTermUseCaseProtocol
     private var currentPage = 1
     private var maxPage = 1
 
     init(
-        useCase: SearchProductsUseCaseProtocol,
-        modelContext: ModelContext
+        searchProductsUseCase: SearchProductsUseCaseProtocol,
+        saveSearchTermUseCase: SaveSearchTermUseCaseProtocol,
+        deleteSearchTermUseCase: DeleteSearchTermUseCaseProtocol
     ) {
-        self.useCase = useCase
-        self.modelContext = modelContext
+        self.searchProductsUseCase = searchProductsUseCase
+        self.saveSearchTermUseCase = saveSearchTermUseCase
+        self.deleteSearchTermUseCase = deleteSearchTermUseCase
     }
 
     func search() async {
@@ -64,6 +66,10 @@ final class ProductSearchViewModel {
 
         isLoadingMore = false
     }
+
+    func deleteSearchTerm(keyword: String) {
+        try? deleteSearchTermUseCase.execute(keyword: keyword)
+    }
 }
 
 // MARK: - Private Methods
@@ -74,7 +80,7 @@ private extension ProductSearchViewModel {
         page: Int
     ) async {
         do {
-            let result = try await useCase.execute(
+            let result = try await searchProductsUseCase.execute(
                 keyword: keyword,
                 page: page
             )
@@ -90,22 +96,6 @@ private extension ProductSearchViewModel {
     }
 
     func saveSearchTerm(_ keyword: String) {
-        let fetch = FetchDescriptor<SearchTermModel>(
-            predicate: #Predicate { $0.keyword == keyword }
-        )
-
-        if let foundSearchTermn = try? modelContext.fetch(fetch).first {
-            foundSearchTermn.searchedAt = .now
-        } else {
-            modelContext.insert(
-                SearchTermModel(
-                    keyword: keyword,
-                    searchedAt: .now
-                )
-            )
-        }
-        if modelContext.hasChanges {
-            try? modelContext.save()
-        }
+        try? saveSearchTermUseCase.execute(keyword: keyword)
     }
 }

@@ -11,11 +11,21 @@ import SwiftUI
 enum ProductSearchFactory {
     static func getProductSearchView(modelContainer: ModelContainer) -> some View {
         let httpClient = HTTPClient(timeoutInterval: 30.0)
-        let repository = ProductSearchRepository(httpClient: httpClient)
-        let useCase = SearchProductsUseCase(repository: repository)
+        let remoteDataSource = ProductSearchRemoteDataSource(httpClient: httpClient)
+        let localDataSource = SearchHistoryLocalDataSource(modelContext: modelContainer.mainContext)
+        let repository = ProductSearchRepository(
+            remoteDataSource: remoteDataSource,
+            localDataSource: localDataSource
+        )
+        let searchProductsUseCase = SearchProductsUseCase(repository: repository)
+
+        let saveSearchTermUseCase = SaveSearchTermUseCase(repository: repository)
+        let deleteSearchTermUseCase = DeleteSearchTermUseCase(repository: repository)
+
         let viewModel = ProductSearchViewModel(
-            useCase: useCase,
-            modelContext: modelContainer.mainContext
+            searchProductsUseCase: searchProductsUseCase,
+            saveSearchTermUseCase: saveSearchTermUseCase,
+            deleteSearchTermUseCase: deleteSearchTermUseCase
         )
         return ProductSearchView(viewModel: viewModel)
     }

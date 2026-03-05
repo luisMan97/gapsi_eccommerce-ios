@@ -11,14 +11,13 @@ import SwiftUI
 struct SearchHistoryView: View {
     @Query(sort: \SearchTermModel.searchedAt, order: .reverse)
     private var searchHistory: [SearchTermModel]
-    @Environment(\.modelContext) private var modelContext
 
     let onSelect: (String) -> Void
+    let onDelete: (String) -> Void
 
     var body: some View {
         ForEach(searchHistory) { term in
             Button {
-                term.searchedAt = .now
                 onSelect(term.keyword)
             } label: {
                 HStack {
@@ -30,10 +29,7 @@ struct SearchHistoryView: View {
                     Spacer()
 
                     Button {
-                        modelContext.delete(term)
-                        if modelContext.hasChanges {
-                            try? modelContext.save()
-                        }
+                        onDelete(term.keyword)
                     } label: {
                         Image(systemName: "xmark.circle.fill")
                             .foregroundStyle(.secondary)

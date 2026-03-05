@@ -22,8 +22,7 @@ struct HTTPClient: HTTPClientProtocol {
 
     func get<T: Decodable>(
         _ url: URL,
-        headers: [String: String],
-        as type: T.Type
+        headers: [String: String]
     ) async throws(NetworkError) -> T {
         var request = URLRequest(url: url)
         request.httpMethod = "GET"

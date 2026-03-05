@@ -38,10 +38,15 @@ struct ProductSearchView: View {
                 prompt: "Search products..."
             )
             .searchSuggestions {
-                SearchHistoryView { keyword in
-                    viewModel.searchText = keyword
-                    Task { await viewModel.search() }
-                }
+                SearchHistoryView(
+                    onSelect: { keyword in
+                        viewModel.searchText = keyword
+                        Task { await viewModel.search() }
+                    },
+                    onDelete: { keyword in
+                        viewModel.deleteSearchTerm(keyword: keyword)
+                    }
+                )
             }
             .onSubmit(of: .search) {
                 Task { await viewModel.search() }
